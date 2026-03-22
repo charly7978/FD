@@ -40,13 +40,40 @@ export function VehicleCard({ listing, onSelect, index }: VehicleCardProps) {
   const confidence = Math.round(listing.confidence_score || 0);
   const hasEnrichment = listing.transmission !== 'unknown' || listing.fuel_type !== 'unknown';
 
+  const images = Array.isArray(listing.images) ? listing.images : [];
+  const heroImage = images[0];
+
   return (
     <div
       className="animate-slide-up group bg-white rounded-2xl shadow-sm hover:shadow-xl transition-all duration-300 overflow-hidden cursor-pointer border border-gray-100 hover:border-gray-200"
       style={{ animationDelay: `${index * 60}ms` }}
       onClick={() => onSelect(listing)}
     >
-      {listing.is_opportunity && (
+      {heroImage && (
+        <div className="relative h-44 overflow-hidden bg-gray-100">
+          <img
+            src={heroImage}
+            alt={listing.title}
+            className="w-full h-full object-cover group-hover:scale-105 transition-transform duration-500"
+            loading="lazy"
+          />
+          {listing.is_opportunity && (
+            <div className="absolute top-3 left-3 bg-emerald-600/90 backdrop-blur-sm text-white px-3 py-1.5 rounded-lg flex items-center gap-1.5 shadow-lg">
+              <Zap className="w-3.5 h-3.5" />
+              <span className="text-xs font-bold tracking-wide uppercase">
+                -{Math.round(listing.discount_percentage)}%
+              </span>
+            </div>
+          )}
+          {listing.opportunity_score > 0 && (
+            <div className="absolute top-3 right-3">
+              <OpportunityScore score={listing.opportunity_score} size="md" />
+            </div>
+          )}
+        </div>
+      )}
+
+      {!heroImage && listing.is_opportunity && (
         <div className="bg-gradient-to-r from-emerald-600 to-teal-600 text-white px-4 py-2.5 flex items-center gap-2">
           <Zap className="w-4 h-4" />
           <span className="text-sm font-semibold tracking-wide uppercase">
@@ -59,43 +86,42 @@ export function VehicleCard({ listing, onSelect, index }: VehicleCardProps) {
       )}
 
       <div className="p-5">
-        <div className="flex items-start justify-between gap-3 mb-3">
-          <div className="flex-1 min-w-0">
-            <div className="flex items-center gap-2 mb-1 flex-wrap">
+        <div className="mb-3">
+          <div className="flex items-center gap-2 mb-1.5 flex-wrap">
+            <span
+              className={`text-[10px] font-bold uppercase px-1.5 py-0.5 rounded ${
+                sourceColors[listing.source] || sourceColors.manual
+              }`}
+            >
+              {getSourceLabel(listing.source)}
+            </span>
+            <span className="text-xs text-gray-400 flex items-center gap-1">
+              <Clock className="w-3 h-3" />
+              {timeAgo(listing.created_at)}
+            </span>
+            {confidence > 0 && (
               <span
-                className={`text-[10px] font-bold uppercase px-1.5 py-0.5 rounded ${
-                  sourceColors[listing.source] || sourceColors.manual
+                className={`text-[10px] font-semibold px-1.5 py-0.5 rounded flex items-center gap-0.5 ${
+                  confidence >= 60
+                    ? 'bg-emerald-50 text-emerald-600'
+                    : confidence >= 30
+                    ? 'bg-amber-50 text-amber-600'
+                    : 'bg-gray-50 text-gray-500'
                 }`}
               >
-                {getSourceLabel(listing.source)}
+                <ShieldCheck className="w-3 h-3" />
+                {confidence}%
               </span>
-              <span className="text-xs text-gray-400 flex items-center gap-1">
-                <Clock className="w-3 h-3" />
-                {timeAgo(listing.created_at)}
-              </span>
-              {confidence > 0 && (
-                <span
-                  className={`text-[10px] font-semibold px-1.5 py-0.5 rounded flex items-center gap-0.5 ${
-                    confidence >= 60
-                      ? 'bg-emerald-50 text-emerald-600'
-                      : confidence >= 30
-                      ? 'bg-amber-50 text-amber-600'
-                      : 'bg-gray-50 text-gray-500'
-                  }`}
-                >
-                  <ShieldCheck className="w-3 h-3" />
-                  {confidence}%
-                </span>
-              )}
-            </div>
-            <h3 className="text-base font-bold text-gray-900 leading-tight line-clamp-2 group-hover:text-blue-700 transition-colors">
-              {listing.title}
-            </h3>
+            )}
+            {!heroImage && listing.opportunity_score > 0 && (
+              <div className="ml-auto">
+                <OpportunityScore score={listing.opportunity_score} size="md" />
+              </div>
+            )}
           </div>
-
-          {listing.opportunity_score > 0 && (
-            <OpportunityScore score={listing.opportunity_score} size="md" />
-          )}
+          <h3 className="text-base font-bold text-gray-900 leading-tight line-clamp-2 group-hover:text-blue-700 transition-colors">
+            {listing.title}
+          </h3>
         </div>
 
         <div className="grid grid-cols-3 gap-2 mb-3">

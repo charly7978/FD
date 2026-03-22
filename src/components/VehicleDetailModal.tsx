@@ -17,6 +17,8 @@ import {
   AlertTriangle,
   Fuel,
   Settings2,
+  ChevronLeft,
+  ChevronRight,
 } from 'lucide-react';
 import { Listing, VehicleModel, MarketPrice, supabase } from '../lib/supabase';
 import { OpportunityScore } from './OpportunityScore';
@@ -28,7 +30,7 @@ import {
   getSourceLabel,
   getCategoryLabel,
 } from '../lib/formatters';
-import { useEffect, useState } from 'react';
+import { useEffect, useState, useCallback } from 'react';
 
 type ListingWithModel = Listing & { vehicle_models?: VehicleModel };
 
@@ -62,6 +64,16 @@ function ScoreBar({ label, icon: Icon, value, color }: { label: string; icon: an
 
 export function VehicleDetailModal({ listing, onClose }: VehicleDetailModalProps) {
   const [marketPrice, setMarketPrice] = useState<MarketPrice | null>(null);
+  const [activeImage, setActiveImage] = useState(0);
+  const images = Array.isArray(listing.images) ? listing.images.filter(Boolean) : [];
+
+  const nextImage = useCallback(() => {
+    if (images.length > 1) setActiveImage((p) => (p + 1) % images.length);
+  }, [images.length]);
+
+  const prevImage = useCallback(() => {
+    if (images.length > 1) setActiveImage((p) => (p - 1 + images.length) % images.length);
+  }, [images.length]);
 
   useEffect(() => {
     if (!listing.vehicle_model_id) return;
@@ -124,6 +136,43 @@ export function VehicleDetailModal({ listing, onClose }: VehicleDetailModalProps
                 <OpportunityScore score={listing.opportunity_score} size="lg" />
               </div>
             </div>
+          </div>
+        )}
+
+        {images.length > 0 && (
+          <div className="relative bg-gray-900">
+            <img
+              src={images[activeImage]}
+              alt={`${listing.title} - ${activeImage + 1}`}
+              className="w-full h-64 sm:h-72 object-cover"
+            />
+            {images.length > 1 && (
+              <>
+                <button
+                  onClick={(e) => { e.stopPropagation(); prevImage(); }}
+                  className="absolute left-3 top-1/2 -translate-y-1/2 bg-black/40 hover:bg-black/60 text-white p-1.5 rounded-full transition-colors"
+                >
+                  <ChevronLeft className="w-5 h-5" />
+                </button>
+                <button
+                  onClick={(e) => { e.stopPropagation(); nextImage(); }}
+                  className="absolute right-3 top-1/2 -translate-y-1/2 bg-black/40 hover:bg-black/60 text-white p-1.5 rounded-full transition-colors"
+                >
+                  <ChevronRight className="w-5 h-5" />
+                </button>
+                <div className="absolute bottom-3 left-1/2 -translate-x-1/2 flex gap-1.5">
+                  {images.map((_, i) => (
+                    <button
+                      key={i}
+                      onClick={(e) => { e.stopPropagation(); setActiveImage(i); }}
+                      className={`w-2 h-2 rounded-full transition-all ${
+                        i === activeImage ? 'bg-white w-4' : 'bg-white/50'
+                      }`}
+                    />
+                  ))}
+                </div>
+              </>
+            )}
           </div>
         )}
 
@@ -302,7 +351,7 @@ export function VehicleDetailModal({ listing, onClose }: VehicleDetailModalProps
               rel="noopener noreferrer"
               className="w-full bg-blue-600 hover:bg-blue-700 text-white py-3.5 rounded-xl font-semibold transition-all duration-200 flex items-center justify-center gap-2 shadow-lg shadow-blue-200"
             >
-              Ver publicacion en {getSourceLabel(listing.source)}
+              Buscar en {getSourceLabel(listing.source)}
               <ExternalLink className="w-4 h-4" />
             </a>
           )}
