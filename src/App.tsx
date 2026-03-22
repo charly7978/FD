@@ -16,6 +16,7 @@ import { SearchFilters } from './components/SearchFilters';
 import { VehicleDetailModal } from './components/VehicleDetailModal';
 import { NotificationToastContainer, showToast } from './components/NotificationToast';
 import { AiAssistant } from './components/AiAssistant';
+import { AlertBell } from './components/AlertBell';
 import { formatPriceFull } from './lib/formatters';
 import {
   Car,
@@ -137,6 +138,23 @@ function App() {
           loadStats();
         }
       )
+      .on(
+        'postgres_changes',
+        { event: 'INSERT', schema: 'public', table: 'alerts' },
+        (payload) => {
+          const alert = payload.new as { title?: string; alert_type?: string };
+          showToast(
+            alert.title || 'Nueva alerta de escaneo',
+            alert.alert_type === 'new_opportunity' ? 'opportunity' : 'info'
+          );
+
+          if ('Notification' in window && Notification.permission === 'granted') {
+            new Notification('AutoOportunidades - Escaneo', {
+              body: alert.title || 'Se detecto una nueva oportunidad',
+            });
+          }
+        }
+      )
       .subscribe();
 
     if ('Notification' in window && Notification.permission === 'default') {
@@ -214,7 +232,7 @@ function App() {
               </div>
             </div>
 
-            <div className="flex items-center gap-4">
+            <div className="flex items-center gap-3">
               {stats.avg_confidence > 0 && (
                 <div className="hidden lg:flex items-center gap-1.5 text-xs text-gray-400">
                   <ShieldCheck className="w-3.5 h-3.5 text-blue-500" />
@@ -227,6 +245,7 @@ function App() {
                   {lastUpdate.toLocaleTimeString('es-AR', { hour: '2-digit', minute: '2-digit' })}
                 </span>
               </div>
+              <AlertBell onSelectListing={handleAiSelectListing} />
               <button
                 onClick={refresh}
                 disabled={loading}

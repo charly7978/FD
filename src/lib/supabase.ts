@@ -348,6 +348,77 @@ async function directSearch(params: SearchParams): Promise<SearchResult> {
   };
 }
 
+export interface Alert {
+  id: string;
+  listing_id: string;
+  scan_run_id: string | null;
+  alert_type: 'new_opportunity' | 'price_drop' | 'high_score';
+  title: string;
+  message: string;
+  is_read: boolean;
+  created_at: string;
+  listings?: Listing & { vehicle_models?: VehicleModel };
+}
+
+export interface ScanSchedule {
+  id: string;
+  name: string;
+  search_criteria: Record<string, unknown>;
+  is_active: boolean;
+  frequency: string;
+  last_scan_at: string | null;
+  next_scan_at: string | null;
+  created_at: string;
+}
+
+export async function fetchAlerts(limit = 20): Promise<{ alerts: Alert[]; unread: number }> {
+  const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
+  const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY;
+
+  const res = await fetch(
+    `${supabaseUrl}/functions/v1/auto-scan?action=alerts&limit=${limit}`,
+    {
+      headers: {
+        Authorization: `Bearer ${supabaseAnonKey}`,
+        'Content-Type': 'application/json',
+      },
+    }
+  );
+
+  const data = await res.json();
+  return { alerts: data.alerts || [], unread: data.unread_count || 0 };
+}
+
+export async function markAlertsRead(alertIds?: string[]): Promise<void> {
+  const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
+  const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY;
+
+  await fetch(`${supabaseUrl}/functions/v1/auto-scan?action=mark-read`, {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${supabaseAnonKey}`,
+      'Content-Type': 'application/json',
+    },
+    body: JSON.stringify({ alert_ids: alertIds }),
+  });
+}
+
+export async function triggerScan(): Promise<{ success: boolean; results?: unknown[] }> {
+  const supabaseUrl = import.meta.env.VITE_SUPABASE_URL;
+  const supabaseAnonKey = import.meta.env.VITE_SUPABASE_ANON_KEY;
+
+  const res = await fetch(`${supabaseUrl}/functions/v1/auto-scan?action=force`, {
+    method: 'POST',
+    headers: {
+      Authorization: `Bearer ${supabaseAnonKey}`,
+      'Content-Type': 'application/json',
+    },
+    body: '{}',
+  });
+
+  return res.json();
+}
+
 export async function fetchBrands(): Promise<string[]> {
   const { data } = await supabase
     .from('vehicle_models')
