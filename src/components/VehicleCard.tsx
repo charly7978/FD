@@ -32,6 +32,9 @@ export function VehicleCard({ listing, onSelect, index }: VehicleCardProps) {
 
   const sourceColors: Record<string, string> = {
     mercadolibre: 'bg-yellow-400 text-yellow-900',
+    deautos: 'bg-red-500 text-white',
+    kavak: 'bg-orange-500 text-white',
+    autocosmos: 'bg-blue-600 text-white',
     olx: 'bg-teal-500 text-white',
     autopista: 'bg-blue-500 text-white',
     manual: 'bg-gray-400 text-white',

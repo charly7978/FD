@@ -52,6 +52,9 @@ export function getConditionLabel(condition: string): string {
 export function getSourceLabel(source: string): string {
   const labels: Record<string, string> = {
     mercadolibre: 'MercadoLibre',
+    deautos: 'DeAutos',
+    kavak: 'Kavak',
+    autocosmos: 'AutoCosmos',
     olx: 'OLX',
     autopista: 'AutoPista',
     manual: 'Directo',

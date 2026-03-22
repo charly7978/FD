@@ -139,7 +139,7 @@ export function AlertBell({ onSelectListing }: AlertBellProps) {
               {scanning ? 'Escaneando mercado...' : 'Escanear ahora'}
             </button>
             <p className="text-[10px] text-gray-400 text-center mt-1.5">
-              Escaneo automatico: 3 veces al dia (08:00, 14:00, 20:00)
+              3x al dia en MercadoLibre, DeAutos, Kavak y AutoCosmos
             </p>
           </div>
 
