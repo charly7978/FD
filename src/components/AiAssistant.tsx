@@ -1,5 +1,5 @@
-import { useState, useRef, useEffect } from 'react';
-import { Bot, Send, X, MessageSquare, Zap, Loader2, ChevronRight } from 'lucide-react';
+import { useState, useRef, useEffect, useCallback } from 'react';
+import { Bot, Send, X, MessageSquare, Zap, Loader2, ChevronRight, ShieldCheck } from 'lucide-react';
 import { formatPriceFull } from '../lib/formatters';
 
 interface Message {
@@ -8,6 +8,7 @@ interface Message {
   content: string;
   suggestions?: string[];
   relatedListings?: RelatedListing[];
+  intent?: string;
   timestamp: Date;
 }
 
@@ -21,6 +22,8 @@ interface RelatedListing {
   is_opportunity: boolean;
   opportunity_score: number;
   discount_percentage: number;
+  confidence_score?: number;
+  market_fit_score?: number;
 }
 
 interface AiAssistantProps {
@@ -49,6 +52,14 @@ export function AiAssistant({ onSelectListing }: AiAssistantProps) {
     }
   }, [isOpen]);
 
+  const buildSessionHistory = useCallback(() => {
+    return messages.slice(-10).map((m) => ({
+      role: m.role,
+      content: m.content,
+      intent: m.intent,
+    }));
+  }, [messages]);
+
   const openChat = () => {
     setIsOpen(true);
     if (!hasGreeted) {
@@ -72,13 +83,17 @@ export function AiAssistant({ onSelectListing }: AiAssistantProps) {
     setIsLoading(true);
 
     try {
+      const sessionHistory = isAutoGreet ? [] : buildSessionHistory();
       const res = await fetch(`${SUPABASE_URL}/functions/v1/ai-assistant`, {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
           Authorization: `Bearer ${SUPABASE_KEY}`,
         },
-        body: JSON.stringify({ message: userMsg }),
+        body: JSON.stringify({
+          message: userMsg,
+          session_history: sessionHistory,
+        }),
       });
 
       const data = await res.json();
@@ -91,6 +106,7 @@ export function AiAssistant({ onSelectListing }: AiAssistantProps) {
           content: data.response || 'No pude procesar tu consulta.',
           suggestions: data.suggestions || [],
           relatedListings: data.relatedListings || [],
+          intent: data.intent,
           timestamp: new Date(),
         },
       ]);
@@ -116,16 +132,24 @@ export function AiAssistant({ onSelectListing }: AiAssistantProps) {
   };
 
   const renderContent = (text: string) => {
-    const parts = text.split(/(\*\*[^*]+\*\*)/g);
-    return parts.map((part, i) => {
-      if (part.startsWith('**') && part.endsWith('**')) {
-        return (
-          <strong key={i} className="font-bold text-gray-900">
-            {part.slice(2, -2)}
-          </strong>
-        );
-      }
-      return <span key={i}>{part}</span>;
+    const lines = text.split('\n');
+    return lines.map((line, li) => {
+      const parts = line.split(/(\*\*[^*]+\*\*)/g);
+      return (
+        <span key={li}>
+          {li > 0 && <br />}
+          {parts.map((part, pi) => {
+            if (part.startsWith('**') && part.endsWith('**')) {
+              return (
+                <strong key={pi} className="font-bold text-gray-900">
+                  {part.slice(2, -2)}
+                </strong>
+              );
+            }
+            return <span key={pi}>{part}</span>;
+          })}
+        </span>
+      );
     });
   };
 
@@ -183,7 +207,7 @@ export function AiAssistant({ onSelectListing }: AiAssistantProps) {
                         <Bot className="w-4 h-4 text-blue-600" />
                       </div>
                       <div className="bg-white rounded-2xl rounded-tl-md px-4 py-3 max-w-[90%] shadow-sm border border-gray-100">
-                        <p className="text-sm text-gray-700 leading-relaxed whitespace-pre-line">
+                        <p className="text-sm text-gray-700 leading-relaxed">
                           {renderContent(msg.content)}
                         </p>
                       </div>
@@ -202,9 +226,17 @@ export function AiAssistant({ onSelectListing }: AiAssistantProps) {
                                 <p className="text-xs font-bold text-gray-900 truncate group-hover/card:text-blue-700 transition-colors">
                                   {listing.brand} {listing.model} {listing.year}
                                 </p>
-                                <p className="text-sm font-extrabold text-gray-900">
-                                  {formatPriceFull(listing.price)}
-                                </p>
+                                <div className="flex items-center gap-2 mt-0.5">
+                                  <p className="text-sm font-extrabold text-gray-900">
+                                    {formatPriceFull(listing.price)}
+                                  </p>
+                                  {listing.confidence_score != null && listing.confidence_score > 0 && (
+                                    <span className="text-[9px] font-semibold text-gray-400 flex items-center gap-0.5">
+                                      <ShieldCheck className="w-2.5 h-2.5" />
+                                      {Math.round(listing.confidence_score)}%
+                                    </span>
+                                  )}
+                                </div>
                               </div>
                               <div className="flex items-center gap-2 shrink-0 ml-2">
                                 {listing.is_opportunity && (
@@ -261,17 +293,15 @@ export function AiAssistant({ onSelectListing }: AiAssistantProps) {
             <div className="px-4 pb-3 bg-gray-50">
               <p className="text-xs text-gray-400 mb-2 font-medium">Preguntas frecuentes:</p>
               <div className="flex flex-wrap gap-2">
-                {['Mejores oportunidades', 'Busco camioneta', 'Tengo 15 millones'].map(
-                  (q) => (
-                    <button
-                      key={q}
-                      onClick={() => sendMessage(q)}
-                      className="bg-white border border-gray-200 hover:border-blue-300 text-gray-600 text-xs font-medium px-3 py-1.5 rounded-full transition-all"
-                    >
-                      {q}
-                    </button>
-                  )
-                )}
+                {['Mejores oportunidades', 'Busco camioneta', 'Tengo 15 millones'].map((q) => (
+                  <button
+                    key={q}
+                    onClick={() => sendMessage(q)}
+                    className="bg-white border border-gray-200 hover:border-blue-300 text-gray-600 text-xs font-medium px-3 py-1.5 rounded-full transition-all"
+                  >
+                    {q}
+                  </button>
+                ))}
               </div>
             </div>
           )}

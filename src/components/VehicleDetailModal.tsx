@@ -10,6 +10,13 @@ import {
   Shield,
   BarChart3,
   Car,
+  ShieldCheck,
+  Target,
+  Sparkles,
+  Timer,
+  AlertTriangle,
+  Fuel,
+  Settings2,
 } from 'lucide-react';
 import { Listing, VehicleModel, MarketPrice, supabase } from '../lib/supabase';
 import { OpportunityScore } from './OpportunityScore';
@@ -23,30 +30,51 @@ import {
 } from '../lib/formatters';
 import { useEffect, useState } from 'react';
 
+type ListingWithModel = Listing & { vehicle_models?: VehicleModel };
+
 interface VehicleDetailModalProps {
-  listing: Listing & { vehicle_models?: VehicleModel };
+  listing: ListingWithModel;
   onClose: () => void;
+}
+
+function ScoreBar({ label, icon: Icon, value, color }: { label: string; icon: any; value: number; color: string }) {
+  return (
+    <div className="flex items-center gap-3">
+      <Icon className={`w-4 h-4 shrink-0 ${color}`} />
+      <div className="flex-1 min-w-0">
+        <div className="flex items-center justify-between mb-1">
+          <span className="text-xs font-medium text-gray-600">{label}</span>
+          <span className="text-xs font-bold text-gray-800">{Math.round(value)}/100</span>
+        </div>
+        <div className="h-1.5 bg-gray-100 rounded-full overflow-hidden">
+          <div
+            className="h-full rounded-full transition-all duration-1000"
+            style={{
+              width: `${Math.max(2, value)}%`,
+              backgroundColor: value >= 60 ? '#059669' : value >= 40 ? '#2563eb' : value >= 20 ? '#d97706' : '#6b7280',
+            }}
+          />
+        </div>
+      </div>
+    </div>
+  );
 }
 
 export function VehicleDetailModal({ listing, onClose }: VehicleDetailModalProps) {
   const [marketPrice, setMarketPrice] = useState<MarketPrice | null>(null);
 
   useEffect(() => {
-    loadMarketPrice();
-  }, [listing]);
-
-  const loadMarketPrice = async () => {
     if (!listing.vehicle_model_id) return;
-    const { data } = await supabase
+    supabase
       .from('market_prices')
       .select('*')
       .eq('vehicle_model_id', listing.vehicle_model_id)
       .eq('year', listing.year)
       .order('last_updated', { ascending: false })
       .limit(1)
-      .maybeSingle();
-    setMarketPrice(data);
-  };
+      .maybeSingle()
+      .then(({ data }) => setMarketPrice(data));
+  }, [listing]);
 
   useEffect(() => {
     const handleKeyDown = (e: KeyboardEvent) => {
@@ -60,9 +88,7 @@ export function VehicleDetailModal({ listing, onClose }: VehicleDetailModalProps
     };
   }, [onClose]);
 
-  const savings = marketPrice
-    ? marketPrice.avg_price - listing.price
-    : 0;
+  const savings = marketPrice ? marketPrice.avg_price - listing.price : 0;
 
   return (
     <div
@@ -91,6 +117,7 @@ export function VehicleDetailModal({ listing, onClose }: VehicleDetailModalProps
                 <p className="font-bold text-lg">Oportunidad Detectada</p>
                 <p className="text-emerald-100 text-sm">
                   {Math.round(listing.discount_percentage)}% por debajo del precio de mercado
+                  {listing.confidence_score > 0 && ` | Confianza: ${Math.round(listing.confidence_score)}%`}
                 </p>
               </div>
               <div className="ml-auto">
@@ -101,7 +128,7 @@ export function VehicleDetailModal({ listing, onClose }: VehicleDetailModalProps
         )}
 
         <div className="p-6">
-          <div className="flex items-center gap-2 mb-2">
+          <div className="flex items-center gap-2 mb-2 flex-wrap">
             <span className="text-xs font-semibold uppercase text-gray-400">
               {getSourceLabel(listing.source)}
             </span>
@@ -110,11 +137,17 @@ export function VehicleDetailModal({ listing, onClose }: VehicleDetailModalProps
               <Clock className="w-3 h-3" />
               {timeAgo(listing.created_at)}
             </span>
+            {listing.seller_type && listing.seller_type !== 'particular' && (
+              <>
+                <span className="text-gray-300">|</span>
+                <span className="text-xs text-gray-400">{listing.seller_type}</span>
+              </>
+            )}
           </div>
 
           <h2 className="text-2xl font-extrabold text-gray-900 mb-2">{listing.title}</h2>
 
-          <div className="flex items-center gap-2 mb-6">
+          <div className="flex items-center gap-2 mb-6 flex-wrap">
             <Car className="w-4 h-4 text-gray-400" />
             <span className="text-sm text-gray-600">
               {listing.vehicle_models?.brand} {listing.vehicle_models?.model}
@@ -127,13 +160,31 @@ export function VehicleDetailModal({ listing, onClose }: VehicleDetailModalProps
                 </span>
               </>
             )}
+            {listing.transmission && listing.transmission !== 'unknown' && (
+              <>
+                <span className="text-gray-300">|</span>
+                <span className="text-sm text-gray-600 flex items-center gap-1">
+                  <Settings2 className="w-3.5 h-3.5" />
+                  {listing.transmission}
+                </span>
+              </>
+            )}
+            {listing.fuel_type && listing.fuel_type !== 'unknown' && (
+              <>
+                <span className="text-gray-300">|</span>
+                <span className="text-sm text-gray-600 flex items-center gap-1">
+                  <Fuel className="w-3.5 h-3.5" />
+                  {listing.fuel_type}
+                </span>
+              </>
+            )}
           </div>
 
           <div className="grid grid-cols-2 sm:grid-cols-4 gap-3 mb-6">
             <div className="bg-gray-50 rounded-xl p-4 text-center">
               <Calendar className="w-5 h-5 text-gray-400 mx-auto mb-1" />
               <p className="text-lg font-bold text-gray-900">{listing.year}</p>
-              <p className="text-xs text-gray-500">Año</p>
+              <p className="text-xs text-gray-500">Ano</p>
             </div>
             <div className="bg-gray-50 rounded-xl p-4 text-center">
               <Gauge className="w-5 h-5 text-gray-400 mx-auto mb-1" />
@@ -147,14 +198,14 @@ export function VehicleDetailModal({ listing, onClose }: VehicleDetailModalProps
             </div>
             <div className="bg-gray-50 rounded-xl p-4 text-center">
               <MapPin className="w-5 h-5 text-gray-400 mx-auto mb-1" />
-              <p className="text-sm font-bold text-gray-900">{listing.location.split(' - ')[0]}</p>
-              <p className="text-xs text-gray-500">Ubicación</p>
+              <p className="text-sm font-bold text-gray-900">{listing.location?.split(' - ')[0] || ''}</p>
+              <p className="text-xs text-gray-500">Ubicacion</p>
             </div>
           </div>
 
           {listing.description && (
             <div className="mb-6">
-              <h3 className="text-sm font-bold text-gray-800 mb-2">Descripción</h3>
+              <h3 className="text-sm font-bold text-gray-800 mb-2">Descripcion</h3>
               <p className="text-sm text-gray-600 leading-relaxed">{listing.description}</p>
             </div>
           )}
@@ -162,7 +213,7 @@ export function VehicleDetailModal({ listing, onClose }: VehicleDetailModalProps
           <div className="bg-gray-50 rounded-xl p-5 mb-6">
             <div className="flex items-center gap-2 mb-4">
               <BarChart3 className="w-5 h-5 text-blue-600" />
-              <h3 className="text-sm font-bold text-gray-800">Análisis de Mercado</h3>
+              <h3 className="text-sm font-bold text-gray-800">Analisis de Mercado</h3>
             </div>
 
             <div className="space-y-3">
@@ -187,6 +238,10 @@ export function VehicleDetailModal({ listing, onClose }: VehicleDetailModalProps
                       {formatPriceFull(marketPrice.min_price)} - {formatPriceFull(marketPrice.max_price)}
                     </span>
                   </div>
+                  <div className="flex items-center justify-between">
+                    <span className="text-sm text-gray-600">Muestra</span>
+                    <span className="text-sm text-gray-500">{marketPrice.sample_count} publicaciones</span>
+                  </div>
 
                   <div className="h-2 bg-gray-200 rounded-full overflow-hidden mt-2">
                     <div
@@ -194,11 +249,7 @@ export function VehicleDetailModal({ listing, onClose }: VehicleDetailModalProps
                       style={{
                         width: `${Math.max(5, Math.min(100, (listing.price / marketPrice.max_price) * 100))}%`,
                         backgroundColor:
-                          listing.discount_percentage > 15
-                            ? '#059669'
-                            : listing.discount_percentage > 0
-                            ? '#2563eb'
-                            : '#d97706',
+                          listing.discount_percentage > 15 ? '#059669' : listing.discount_percentage > 0 ? '#2563eb' : '#d97706',
                       }}
                     />
                   </div>
@@ -211,7 +262,7 @@ export function VehicleDetailModal({ listing, onClose }: VehicleDetailModalProps
                           Ahorro estimado: {formatPriceFull(savings)}
                         </p>
                         <p className="text-xs text-emerald-600">
-                          {Math.round(listing.discount_percentage)}% por debajo del promedio ({marketPrice.sample_count} muestras analizadas)
+                          {Math.round(listing.discount_percentage)}% por debajo del promedio ({marketPrice.sample_count} muestras)
                         </p>
                       </div>
                     </div>
@@ -221,6 +272,29 @@ export function VehicleDetailModal({ listing, onClose }: VehicleDetailModalProps
             </div>
           </div>
 
+          <div className="bg-blue-50 rounded-xl p-5 mb-6">
+            <div className="flex items-center gap-2 mb-4">
+              <ShieldCheck className="w-5 h-5 text-blue-600" />
+              <h3 className="text-sm font-bold text-gray-800">Score Multicapa</h3>
+              <span className="ml-auto text-xs text-gray-500">
+                Final: {Math.round(listing.opportunity_score)}/100
+              </span>
+            </div>
+
+            <div className="space-y-3">
+              <ScoreBar label="Ajuste al mercado (40%)" icon={Target} value={listing.market_fit_score || 0} color="text-emerald-500" />
+              <ScoreBar label="Confianza estadistica (20%)" icon={ShieldCheck} value={listing.confidence_score || 0} color="text-blue-500" />
+              <ScoreBar label="Riesgo vendedor (15%)" icon={AlertTriangle} value={listing.seller_risk_score || 0} color="text-amber-500" />
+              <ScoreBar label="Frescura (15%)" icon={Timer} value={listing.freshness_score || 0} color="text-cyan-500" />
+              <ScoreBar label="Calidad del aviso (10%)" icon={Sparkles} value={listing.listing_quality_score || 0} color="text-rose-500" />
+            </div>
+
+            <p className="text-[11px] text-gray-500 mt-3 leading-relaxed">
+              El score combina precio relativo al mercado, cantidad de datos comparables,
+              senales de riesgo del vendedor, antigüedad de la publicacion y completitud de la informacion.
+            </p>
+          </div>
+
           {listing.source_url && (
             <a
               href={listing.source_url}
@@ -228,7 +302,7 @@ export function VehicleDetailModal({ listing, onClose }: VehicleDetailModalProps
               rel="noopener noreferrer"
               className="w-full bg-blue-600 hover:bg-blue-700 text-white py-3.5 rounded-xl font-semibold transition-all duration-200 flex items-center justify-center gap-2 shadow-lg shadow-blue-200"
             >
-              Ver publicación en {getSourceLabel(listing.source)}
+              Ver publicacion en {getSourceLabel(listing.source)}
               <ExternalLink className="w-4 h-4" />
             </a>
           )}

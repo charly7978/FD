@@ -6,14 +6,19 @@ import {
   Zap,
   ExternalLink,
   Clock,
+  ShieldCheck,
+  Fuel,
+  Settings2,
 } from 'lucide-react';
 import { Listing, VehicleModel } from '../lib/supabase';
 import { OpportunityScore } from './OpportunityScore';
 import { formatPriceFull, timeAgo, getConditionLabel, getSourceLabel } from '../lib/formatters';
 
+type ListingWithModel = Listing & { vehicle_models?: VehicleModel };
+
 interface VehicleCardProps {
-  listing: Listing & { vehicle_models?: VehicleModel };
-  onSelect: (listing: Listing & { vehicle_models?: VehicleModel }) => void;
+  listing: ListingWithModel;
+  onSelect: (listing: ListingWithModel) => void;
   index: number;
 }
 
@@ -31,6 +36,9 @@ export function VehicleCard({ listing, onSelect, index }: VehicleCardProps) {
     autopista: 'bg-blue-500 text-white',
     manual: 'bg-gray-400 text-white',
   };
+
+  const confidence = Math.round(listing.confidence_score || 0);
+  const hasEnrichment = listing.transmission !== 'unknown' || listing.fuel_type !== 'unknown';
 
   return (
     <div
@@ -53,7 +61,7 @@ export function VehicleCard({ listing, onSelect, index }: VehicleCardProps) {
       <div className="p-5">
         <div className="flex items-start justify-between gap-3 mb-3">
           <div className="flex-1 min-w-0">
-            <div className="flex items-center gap-2 mb-1">
+            <div className="flex items-center gap-2 mb-1 flex-wrap">
               <span
                 className={`text-[10px] font-bold uppercase px-1.5 py-0.5 rounded ${
                   sourceColors[listing.source] || sourceColors.manual
@@ -65,6 +73,20 @@ export function VehicleCard({ listing, onSelect, index }: VehicleCardProps) {
                 <Clock className="w-3 h-3" />
                 {timeAgo(listing.created_at)}
               </span>
+              {confidence > 0 && (
+                <span
+                  className={`text-[10px] font-semibold px-1.5 py-0.5 rounded flex items-center gap-0.5 ${
+                    confidence >= 60
+                      ? 'bg-emerald-50 text-emerald-600'
+                      : confidence >= 30
+                      ? 'bg-amber-50 text-amber-600'
+                      : 'bg-gray-50 text-gray-500'
+                  }`}
+                >
+                  <ShieldCheck className="w-3 h-3" />
+                  {confidence}%
+                </span>
+              )}
             </div>
             <h3 className="text-base font-bold text-gray-900 leading-tight line-clamp-2 group-hover:text-blue-700 transition-colors">
               {listing.title}
@@ -96,6 +118,28 @@ export function VehicleCard({ listing, onSelect, index }: VehicleCardProps) {
           </div>
         </div>
 
+        {hasEnrichment && (
+          <div className="flex flex-wrap gap-1.5 mb-3">
+            {listing.transmission && listing.transmission !== 'unknown' && (
+              <span className="inline-flex items-center gap-1 text-[10px] font-medium text-gray-500 bg-gray-50 px-2 py-1 rounded-md">
+                <Settings2 className="w-3 h-3" />
+                {listing.transmission === 'automatica' ? 'AT' : listing.transmission === 'manual' ? 'MT' : listing.transmission.toUpperCase()}
+              </span>
+            )}
+            {listing.fuel_type && listing.fuel_type !== 'unknown' && (
+              <span className="inline-flex items-center gap-1 text-[10px] font-medium text-gray-500 bg-gray-50 px-2 py-1 rounded-md">
+                <Fuel className="w-3 h-3" />
+                {listing.fuel_type}
+              </span>
+            )}
+            {listing.trim_name && (
+              <span className="text-[10px] font-medium text-gray-500 bg-gray-50 px-2 py-1 rounded-md">
+                {listing.trim_name}
+              </span>
+            )}
+          </div>
+        )}
+
         {listing.description && (
           <p className="text-gray-500 text-xs leading-relaxed mb-3 line-clamp-2">
             {listing.description}
@@ -116,7 +160,7 @@ export function VehicleCard({ listing, onSelect, index }: VehicleCardProps) {
           </div>
           <div className="flex items-center gap-1 text-gray-400">
             <MapPin className="w-3.5 h-3.5" />
-            <span className="text-xs">{listing.location.split(' - ')[0]}</span>
+            <span className="text-xs">{listing.location?.split(' - ')[0] || ''}</span>
           </div>
         </div>
       </div>
